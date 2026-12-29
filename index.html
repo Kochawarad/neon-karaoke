@@ -1,0 +1,22 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEON KARAOKE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100b22;color:#fff;font:17px system-ui;text-align:center}main{max-width:1050px;margin:auto;padding:24px}h1{color:#f5a1ff;text-shadow:0 0 22px #e600ff}section{background:#21163b;border:1px solid #a64fff;border-radius:18px;padding:18px;margin:16px auto}input,button{font:inherit;padding:12px;border-radius:10px;border:0;margin:5px;max-width:95%}input{background:#fff;color:#111;width:300px}button{background:#d900b7;color:white;cursor:pointer}button:hover{background:#9c20ed}#player{width:100%;aspect-ratio:16/9}img{width:160px}li{padding:8px;text-align:left;overflow-wrap:anywhere}footer{margin:25px;color:#bdb1d9}a{color:#f5a1ff}.hide{display:none}
+</style>
+<main><h1>✦ NEON KARAOKE ✦</h1><p>ปาร์ตี้ปีใหม่ • คิวเพลงของทุกคน</p>
+<section id="login"><h2>สร้างหรือเปิดห้อง</h2><input id="room" placeholder="ชื่อห้อง"><input id="password" type="password" placeholder="รหัสผ่านเจ้าของห้อง"><button onclick="openRoom()">เปิดห้อง</button><button onclick="join()">เข้าร่วมในฐานะแขก</button></section>
+<section id="host" class="hide"><h2>สแกนเพื่อเพิ่มเพลง</h2><img id="qr"><p id="link"></p></section>
+<section id="music" class="hide"><div id="screen" class="hide"><div id="player"></div></div><p id="status">รอเพลงแรก...</p><input id="url" placeholder="วางลิงก์ YouTube"><button onclick="act('add')">เพิ่มเพลง</button><button id="skip" class="hide" onclick="act('next')">ข้ามเพลง</button><h2>คิวเพลง</h2><ol id="queue"></ol></section>
+<p id="msg"></p><footer>ดัดแปลงแนวคิดจาก <a href="https://github.com/Tonwalter888/WaterMusic">WaterMusic โดย Tonwalter888</a> · GPL-3.0-or-later</footer></main>
+<script src="https://www.youtube.com/iframe_api"></script><script>
+let r='',token='',player=null,ready=false,last='',timer;
+const $=id=>document.getElementById(id);
+async function req(path,data){let res=await fetch(path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let d=await res.json();if(!res.ok)throw Error(d.error);return d}
+function err(e){$('msg').textContent=e.message}
+async function openRoom(){try{r=$('room').value||'party';let d=await req('/api/room',{room:r,password:$('password').value});token=d.token;$('host').classList.remove('hide');$('screen').classList.remove('hide');$('skip').classList.remove('hide');let link=location.origin+'?room='+encodeURIComponent(r);$('qr').src='/qr?room='+encodeURIComponent(r);$('link').textContent=link;start()}catch(e){err(e)}}
+function join(){r=$('room').value||new URLSearchParams(location.search).get('room');if(!r)return err(Error('กรุณาใส่ชื่อห้อง'));start()}
+function start(){$('login').classList.add('hide');$('music').classList.remove('hide');clearInterval(timer);sync();timer=setInterval(sync,1500)}
+async function act(action,index){try{await req('/api/action',{room:r,token,action,index,url:$('url').value});$('url').value='';sync()}catch(e){err(e)}}
+function onYouTubeIframeAPIReady(){ready=true}
+async function sync(){try{let d=await req('/api/state?room='+encodeURIComponent(r));$('queue').replaceChildren();d.queue.forEach((v,i)=>{let li=document.createElement('li');li.textContent='เพลง '+(i+1)+' — '+v;if(token){let b=document.createElement('button');b.textContent='ลบ';b.onclick=()=>act('remove',i);li.append(b)}$('queue').append(li)});$('status').textContent=d.current?'กำลังเล่น: '+d.current:'รอเพลงแรก...';if(token&&ready&&d.current!==last){last=d.current;if(!d.current){if(player)player.stopVideo()}else if(player){player.loadVideoById(d.current)}else{player=new YT.Player('player',{videoId:d.current,playerVars:{autoplay:1,playsinline:1},events:{onStateChange:e=>{if(e.data===0)act('next')},onError:()=>act('next')}})}}}catch(e){err(e)}}
+if(new URLSearchParams(location.search).has('room')){$('room').value=new URLSearchParams(location.search).get('room');$('password').classList.add('hide')}
+</script></html>
